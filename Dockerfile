@@ -12,6 +12,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Étape 2 : runtime
 FROM python:3.12-slim
 
+# Installer les mises à jour de sécurité de Debian dans l'image finale.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
