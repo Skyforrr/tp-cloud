@@ -2,7 +2,7 @@
 
 Jeu de données : avis de films Allociné (https://huggingface.co/datasets/tblard/allocine).
 
-    python training/train.py --data-dir /chemin/vers/parquet --out-dir models
+    python training/train.py --data-dir /chemin/vers/parquet --out-dir modelssss
 
 - v1 : modèle volontairement simple (sac de mots + Naive Bayes, 20 000 avis).
 - v2 : modèle plus précis (TF-IDF mots et bigrammes + régression logistique, tous les avis).
