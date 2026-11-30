@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sentiment-config
+  namespace: tp-cloud-sentiment
+data:
+  MODEL_VERSION: "v1"
+  FAULT_ERROR_RATE: "0"
+  FAULT_LATENCY_MS: "0"
+  POSTGRES_DB: sentiment
