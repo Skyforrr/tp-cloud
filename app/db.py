@@ -31,7 +31,11 @@ class Database:
         self.engine = create_engine(url, pool_pre_ping=True)
 
     def init_schema(self) -> None:
-        Base.metadata.create_all(self.engine)
+        with self.engine.begin() as conn:
+            if conn.dialect.name == "postgresql":
+                # Les réplicas peuvent démarrer ensemble sur une base vide.
+                conn.execute(text("SELECT pg_advisory_xact_lock(1)"))
+            Base.metadata.create_all(conn)
 
     def is_up(self) -> bool:
         try:
