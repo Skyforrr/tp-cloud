@@ -36,7 +36,7 @@ L'application fonctionne sur le PC du data scientist. Mais elle **n'est pas prê
 | 1. Conteneuriser | Mettre l'application et sa base de données dans des conteneurs | Docker |
 | 2. Livrer en continu | Tester et publier l'image automatiquement à chaque modification | GitHub Actions |
 | 3. Déployer | Faire tourner l'application sur un cluster | Kubernetes intégré à Docker Desktop |
-| 4. Superviser | Suivre des indicateurs et recevoir une alerte en cas de panne | Grafana Cloud |
+| 4. [Superviser](monitoring/README.md) | Suivre des indicateurs et recevoir une alerte en cas de panne | Grafana Cloud et Alloy |
 | 5. Viser la production | Proposer une architecture cloud et estimer son coût | Note d'architecture |
 
 Les attendus détaillés de chaque étape sont dans **le sujet distribué en cours**. Les dates et la date limite sont données en cours.

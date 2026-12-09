@@ -1,0 +1,31 @@
+crds:
+  create: false
+
+controller:
+  type: deployment
+  replicas: 1
+  updateStrategy:
+    type: Recreate
+
+configReloader:
+  enabled: false
+
+rbac:
+  create: false
+
+serviceAccount:
+  create: false
+  name: tp-cloud-alloy
+
+alloy:
+  enableReporting: false
+  envFrom:
+    - secretRef:
+        name: grafana-cloud-metrics
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
