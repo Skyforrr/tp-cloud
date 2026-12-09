@@ -6,9 +6,11 @@ Alloy relève `/metrics` sur les deux réplicas de l’API, vérifie `/health` v
 
 - Créez une stack Grafana Cloud gratuite pour le groupe, dans une région européenne.
 - Dans **Connections → Hosted Prometheus metrics**, récupérez l’URL complète de remote write (elle finit par `/api/prom/push`), l'identifiant de l’instance Metrics et un jeton limité à `metrics:write` pour la stack.
-- Démarrez Kubernetes dans Docker Desktop avec le mode **kubeadm**, puis suivez le [guide de l’étape 3](../KUBERNETES.md) si l’API et PostgreSQL ne sont pas déjà déployés. Installez Helm si nécessaire.
+- Dans Docker Desktop, cliquez sur **Kubernetes → Create cluster**, sélectionnez **kubeadm**, puis cliquez sur **Create**. Sur les anciennes versions, ouvrez **Settings → Kubernetes → Enable Kubernetes → Apply & restart**.
+- Attendez le démarrage, puis lancez `kubectl --context docker-desktop get nodes`. Le nœud doit afficher `Ready`.
+- Si l’API ou PostgreSQL doit être déployé, suivez le [guide de l’étape 3](../KUBERNETES.md). Installez Helm si nécessaire.
 
-Depuis la racine du dépôt, ces commandes doivent afficher deux réplicas prêts et le Service local doit répondre :
+Ces commandes doivent afficher deux réplicas de l’API prêts et une réponse du Service local :
 
 ```sh
 kubectl --context docker-desktop -n tp-cloud-sentiment get deployments,services
