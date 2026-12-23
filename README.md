@@ -1,191 +1,127 @@
-# API d'analyse de sentiment
+# API d’analyse de sentiment
 
-> Dépôt de départ du mini-projet **« Mettre en production une API de machine learning »**
-> Module *Big data et architecture d'externalisation*, Master IA & Data Computing, INSA Hauts-de-France / UPHF.
+L’application utilise FastAPI pour analyser des avis de films en français. Elle renvoie le sentiment, la confiance et la version du modèle. Chaque prédiction est enregistrée dans PostgreSQL avec Docker Compose ou Kubernetes.
 
-L'équipe data de votre entreprise a développé une petite application : on lui donne un **avis de film en français**, elle répond s'il est **positif** ou **négatif**, avec un **score de confiance**.
+Mini-projet de M1 IA & Data Computing, INSA Hauts-de-France / UPHF. Les deux modèles scikit-learn sont fournis dans [models/](models/). Ils ont été entraînés sur les avis [Allociné](https://huggingface.co/datasets/tblard/allocine).
 
-```
-« Un film magnifique, je le recommande ! »   →   positif (confiance 0,97)
-```
+## 1. Démarrer avec Docker Compose
 
-L'application fonctionne sur le PC du data scientist. Mais elle **n'est pas prête pour la production** : pas de conteneur, pas de pipeline, pas de déploiement, pas de supervision.
+Installez Git et démarrez Docker Desktop avec Compose v2. Clonez le dépôt puis lancez les commandes depuis sa racine. Le premier démarrage nécessite une connexion Internet pour télécharger les images et les dépendances.
 
-**Votre mission, en tant qu'équipe cloud : la mettre en production.** Vous n'avez pas à modifier l'application ni à entraîner le modèle.
-
----
-
-## Sommaire
-
-1. [Les 5 étapes du projet](#1-les-5-étapes-du-projet)
-2. [Récupérer le dépôt pour votre groupe](#2-récupérer-le-dépôt-pour-votre-groupe)
-3. [Comprendre l'application](#3-comprendre-lapplication)
-4. [Lancer l'application sur votre PC](#4-lancer-lapplication-sur-votre-pc)
-5. [Tester l'application](#5-tester-lapplication)
-6. [Configurer l'application](#6-configurer-lapplication)
-7. [Référence : routes et métriques](#7-référence--routes-et-métriques)
-8. [Problèmes fréquents](#8-problèmes-fréquents)
-9. [Petit glossaire](#9-petit-glossaire)
-
----
-
-## 1. Les 5 étapes du projet
-
-| Étape | Ce que vous faites | Outil principal |
-|---|---|---|
-| 1. Conteneuriser | Mettre l'application et sa base de données dans des conteneurs | Docker |
-| 2. Livrer en continu | Tester et publier l'image automatiquement à chaque modification | GitHub Actions |
-| 3. [Déployer](KUBERNETES.md#1-préparer-docker-desktop) | Faire tourner l'application sur un cluster | Kubernetes intégré à Docker Desktop |
-| 4. [Superviser](monitoring/README.md) | Suivre des indicateurs et recevoir une alerte en cas de panne | Grafana Cloud et Alloy |
-| 5. Viser la production | Proposer une architecture cloud et estimer son coût | Note d'architecture |
-
-Les attendus détaillés de chaque étape sont dans **le sujet distribué en cours**. Les dates et la date limite sont données en cours.
-
-## 2. Récupérer le dépôt pour votre groupe
-
-Ce dépôt est un **modèle** (template). Chaque groupe en crée sa propre copie.
-
-**Une seule personne du groupe :**
-
-1. En haut de cette page, cliquez sur **Use this template**, puis **Create a new repository**.
-2. Choisissez votre compte comme propriétaire, donnez un nom (par exemple `tp-cloud-groupe-3`) et cochez **Public** : GitHub Actions et le stockage des images y sont gratuits et sans limite.
-3. Dans le nouveau dépôt : **Settings › Collaborators › Add people**, et ajoutez les autres membres du groupe.
-
-**Puis chaque membre, dans un terminal :**
-
-```bash
-git clone https://github.com/VOTRE-COMPTE/VOTRE-DEPOT.git
-cd VOTRE-DEPOT
+```sh
+git clone https://github.com/Skyforrr/tp-cloud.git
+cd tp-cloud
 ```
 
-> **Règle d'or :** le dépôt est public : aucun mot de passe ni jeton dedans, et pas de code de votre entreprise.
+À la première installation, copiez [.env.example](.env.example) dans `.env` avec `cp -n .env.example .env` sous macOS ou Linux, ou `Copy-Item .env.example .env` sous PowerShell. Remplacez `changeme` dans `.env` par un mot de passe aléatoire composé de lettres et de chiffres, par exemple la sortie de `openssl rand -hex 24`. Gardez ce fichier local. PostgreSQL réutilise les identifiants choisis lors de la création du volume.
 
-## 3. Comprendre l'application
-
-```mermaid
-flowchart LR
-    U["Navigateur ou curl"] -->|"POST /predict"| A["API FastAPI"]
-    A -->|"charge au démarrage"| M[("Modèle v1 ou v2")]
-    A -->|"enregistre chaque prédiction"| D[("Base de données<br>SQLite en local<br>PostgreSQL en production")]
-    S["Outil de supervision"] -->|"lit GET /metrics"| A
+```sh
+docker compose config --quiet
+docker compose up --build --wait
+docker compose ps
+docker images sentiment-api:dev
+docker compose exec api id -u
 ```
 
-| Dossier ou fichier | Contenu |
+Les deux services doivent afficher `healthy`. Vérifiez que l’image de l’API fait moins de 800 Mo et que le processus utilise l’UID `10001`. Le [Dockerfile](Dockerfile) installe les dépendances dans une première étape et copie l’environnement Python, l’application et les modèles dans l’image finale. [Compose](compose.yaml) attend que PostgreSQL 16 soit prêt pour lancer l’API.
+
+Essayez [la page de test](http://localhost:8000) ou [la documentation interactive](http://localhost:8000/docs). Sous macOS et Linux, ces commandes vérifient la base, soumettent un avis et retrouvent la dernière prédiction.
+
+```sh
+curl -fsS http://localhost:8000/health
+curl -fsS http://localhost:8000/predict \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Un film magnifique, je le recommande !"}'
+curl -fsS 'http://localhost:8000/history?limit=1'
+```
+
+Sous PowerShell, utilisez par exemple cette commande pour la prédiction.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType 'application/json' -Body '{"text":"Un film magnifique, je le recommande !"}'
+```
+
+Avec le modèle par défaut, vérifiez que `label` vaut `positif`, que le score `confidence` est compris entre 0 et 1 et que `model_version` vaut `v1`. Pour tester le second modèle, remplacez `MODEL_VERSION=v1` par `MODEL_VERSION=v2` dans `.env` et relancez `docker compose up --wait`.
+
+Arrêtez les services avec `docker compose down`. Le volume `pgdata` conserve l’historique pour le prochain `docker compose up --wait`. En cas de problème, consultez `docker compose logs api db`.
+
+## 2. Vérifier le code et publier l’image
+
+Le groupe travaille en **trunk-based development**. Créez une branche courte par tâche à partir de `main`, ouvrez une pull request vers `main` et attendez la réussite du contrôle **Vérifications (lint, format, tests, Docker)** avant de fusionner.
+
+Le [workflow GitHub Actions](.github/workflows/ci.yml) exécute Ruff, pytest et la construction Docker à chaque push de branche et pour les pull requests vers `main`. Trivy bloque le pipeline si l’image contient une vulnérabilité `HIGH` ou `CRITICAL` pour laquelle un correctif est disponible.
+
+| Événement après validation | Tags publiés sur `ghcr.io/skyforrr/tp-cloud` |
 |---|---|
-| `app/main.py` | Les routes de l'API |
-| `app/model.py` | Le chargement du modèle et la prédiction |
-| `app/db.py` | L'historique des prédictions en base de données |
-| `app/metrics.py` | Les métriques exposées pour la supervision |
-| `app/config.py` | La configuration, lue dans les variables d'environnement |
-| `app/static/` | La page web de test |
-| `models/` | Les deux modèles : `v1` (précision 89,5 %) et `v2` (précision 94,3 %) |
-| `tests/` | Les tests automatisés |
-| `training/` | Le script qui a entraîné les modèles. Vous n'en avez pas besoin. |
-| `requirements.txt` | Les bibliothèques Python nécessaires |
-| `requirements-dev.txt` | Les mêmes, plus les outils de test et de vérification |
+| Push sur `main` après fusion | `sha-<SHA complet du commit>` et `latest` |
+| Push d’un tag Git commençant par `v` | `sha-<SHA complet du commit>` et le tag Git, par exemple `v1.0.0` |
 
-## 4. Lancer l'application sur votre PC
+Pour publier une version, un membre disposant des droits d’écriture choisit un nom de version disponible et cible le commit validé de `main`. Exemple pour une première version, à adapter si ce tag existe déjà.
 
-C'est le premier réflexe avant de conteneuriser : **comprendre comment l'application démarre**. Il vous faut **Python 3.12**.
-
-Toutes les commandes se lancent **à la racine du dépôt** (le dossier qui contient ce README).
-
-**Étape 1 : créer un environnement virtuel**, une installation de Python propre à ce projet.
-
-```bash
-python -m venv .venv
+```sh
+git fetch origin --tags
+git tag v1.0.0 origin/main
+git push origin refs/tags/v1.0.0
 ```
 
-Sous Linux ou macOS, utilisez `python3` à la place de `python`.
+Dans GitHub, vérifiez **Actions → CI/CD → Publier sur GHCR**, puis **Packages → tp-cloud**. Le job utilise le `GITHUB_TOKEN` fourni par Actions avec la permission `packages: write`. Pour reproduire la protection dans une copie du dépôt, activez les pull requests obligatoires et le contrôle de vérification ci-dessus dans les règles de `main`.
 
-**Étape 2 : l'activer.** La ligne de votre terminal commence alors par `(.venv)`.
+### Rejouer les tests en local
 
-| Système | Commande |
-|---|---|
-| Linux, macOS | `source .venv/bin/activate` |
-| Windows, PowerShell | `.venv\Scripts\Activate.ps1` |
-| Windows, invite de commandes | `.venv\Scripts\activate.bat` |
+Installez Python 3.12. Depuis la racine, créez un environnement virtuel et activez-le. Sous PowerShell, utilisez `py -3.12 -m venv .venv` puis `.venv\Scripts\Activate.ps1`. Sous macOS ou Linux, utilisez les commandes suivantes.
 
-**Étape 3 : installer les bibliothèques.**
-
-```bash
-pip install -r requirements-dev.txt
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
 ```
 
-**Étape 4 : lancer l'API.**
+Une fois l’environnement actif, exécutez les mêmes vérifications Python que dans la CI. Les tests utilisent une base SQLite temporaire.
 
-```bash
-uvicorn app.main:app --reload
+```sh
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m ruff format --check .
+python -m pytest -q
 ```
 
-L'API tourne tant que le terminal reste ouvert. `Ctrl+C` pour l'arrêter.
+Pour lancer l’API seule en développement, libérez le port 8000 puis exécutez `python -m uvicorn app.main:app --reload`. La base locale par défaut est `predictions.db`.
 
-## 5. Tester l'application
+## 3. Déployer sur Kubernetes
 
-- **La page de test :** ouvrez http://localhost:8000, tapez un avis, cliquez.
-- **La documentation interactive :** ouvrez http://localhost:8000/docs. Chaque route peut y être essayée avec le bouton **Try it out**.
-- **En ligne de commande**, sous Linux ou macOS :
+Suivez [le guide Kubernetes](KUBERNETES.md) pour activer le cluster Docker Desktop avec kubeadm, construire l’image locale `sentiment-api:k8s`, créer le Secret PostgreSQL et appliquer les [manifestes](k8s/). Ce déploiement utilise son propre stockage. Le Service expose les deux réplicas sur [localhost:8080](http://localhost:8080).
 
-  ```bash
-  curl -X POST http://localhost:8000/predict \
-    -H "Content-Type: application/json" \
-    -d '{"text": "Un film magnifique, je le recommande !"}'
-  ```
+Vérifiez que le Deployment de l’API affiche `2/2`, que le volume PostgreSQL est `Bound` et que [la route de santé](http://localhost:8080/health) indique `"database":"up"`. Le guide explique comment suivre les réponses HTTP pendant le remplacement d’un pod.
 
-- **En ligne de commande**, sous Windows PowerShell :
+## 4. Superviser avec Grafana Cloud
 
-  ```powershell
-  Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "application/json" -Body '{"text": "Un film magnifique, je le recommande !"}'
-  ```
+Une fois le cluster prêt, suivez [le guide de supervision](monitoring/README.md) dans Bash ou Zsh. Il détaille la création du Secret Grafana, l’installation d’Alloy avec Helm, l’import du [dashboard](monitoring/dashboard.json) et la configuration de [l’alerte](monitoring/predict-errors.promql).
 
-Réponse attendue :
+Alloy collecte les métriques de l’API et du cluster. Le tableau de bord suit la disponibilité, les performances, les ressources des pods, les versions du modèle, la confiance et la répartition des avis. La règle se déclenche quand le taux de réponses 5xx de `POST /predict`, calculé sur deux minutes, dépasse 5 % pendant cinq minutes. Le guide inclut une simulation d’erreurs et le retour au fonctionnement normal.
 
-```json
-{"label": "positif", "confidence": 0.97, "model_version": "v1"}
-```
+## 5. Architecture de production
 
-**Les tests automatisés et la vérification du code** (ce que votre pipeline lancera à l'étape 2) :
+La note d’architecture du rapport présente le déploiement local, la cible proposée avec Cloud Run et Cloud SQL à Paris, les coûts mensuels estimés et les limites de la solution.
 
-```bash
-pytest                  # les tests
-ruff check .            # les erreurs et le style du code
-ruff format --check .   # la mise en forme
-```
+## Référence de l’API
 
-## 6. Configurer l'application
+L’application lit ces variables au démarrage. Compose construit `DATABASE_URL` à partir de `POSTGRES_USER`, `POSTGRES_PASSWORD` et `POSTGRES_DB`. Kubernetes utilise le Secret et la [ConfigMap](k8s/configmap.yaml).
 
-L'application ne contient **aucun réglage en dur** : tout passe par des **variables d'environnement**. C'est ce qui permet d'utiliser la même image en test et en production.
-
-| Variable | Par défaut | À quoi elle sert |
+| Variable | Valeur par défaut en local | Usage |
 |---|---|---|
-| `MODEL_VERSION` | `v1` | Le modèle à charger : `v1` ou `v2` |
-| `MODELS_DIR` | `models` | Le dossier qui contient les modèles |
-| `DATABASE_URL` | `sqlite:///./predictions.db` | L'adresse de la base de données |
-| `FAULT_ERROR_RATE` | `0` | Provoque des erreurs : `0.3` = 30 % des prédictions en erreur |
-| `FAULT_LATENCY_MS` | `0` | Ralentit chaque prédiction, en millisecondes : `800` = 0,8 seconde |
-
-**Base de données.** Sans configuration, l'application crée un petit fichier `predictions.db` (SQLite) : parfait pour tester sur votre PC. En production, elle doit utiliser **PostgreSQL**, avec une adresse de cette forme :
-
-```
-postgresql://utilisateur:motdepasse@nom-du-serveur:5432/sentiment
-```
-
-La table est créée automatiquement au démarrage.
-
-**Pannes simulées.** `FAULT_ERROR_RATE` et `FAULT_LATENCY_MS` servent à l'étape 4 : vous provoquez une panne et vérifiez que votre supervision la voit et que votre alerte se déclenche.
-
-## 7. Référence : routes et métriques
+| `MODEL_VERSION` | `v1` | Version du modèle chargé, `v1` ou `v2` |
+| `MODELS_DIR` | `models` | Dossier des modèles |
+| `DATABASE_URL` | `sqlite:///./predictions.db` | Connexion à la base de données |
+| `FAULT_ERROR_RATE` | `0` | Proportion de prédictions en erreur simulée, par exemple `0.3` pour 30 % |
+| `FAULT_LATENCY_MS` | `0` | Délai ajouté à chaque prédiction, en millisecondes |
 
 | Route | Ce qu'elle fait |
 |---|---|
-| `POST /predict` | Analyse un avis. Corps : `{"text": "..."}`, de 3 à 5 000 caractères. |
+| `POST /predict` | Analyse un avis de 3 à 5 000 caractères au format `{"text": "..."}` |
 | `GET /history?limit=10` | Les dernières prédictions enregistrées |
 | `GET /health` | Répond `200` si l'application **et** la base fonctionnent, `503` sinon |
 | `GET /health/live` | Répond `200` tant que l'application tourne, sans regarder la base |
 | `GET /metrics` | Les métriques, au format Prometheus |
 | `GET /` | La page web de test |
-
-Les deux routes `/health` serviront à Kubernetes, à l'étape 3. Réfléchissez à laquelle utiliser pour quoi.
 
 | Métrique sur `/metrics` | Type | Ce qu'elle compte |
 |---|---|---|
@@ -194,39 +130,3 @@ Les deux routes `/health` serviront à Kubernetes, à l'étape 3. Réfléchissez
 | `predictions_total` | compteur | Les prédictions, par version du modèle et par résultat |
 | `prediction_confidence` | histogramme | La confiance des prédictions, par version du modèle |
 | `model_info` | jauge | Le modèle chargé, avec sa précision |
-
-## 8. Problèmes fréquents
-
-**`python` n'est pas reconnu, ou ce n'est pas la version 3.12.**
-Vérifiez avec `python --version` (ou `python3 --version`). Sous Windows, cochez « Add Python to PATH » à l'installation.
-
-**PowerShell refuse d'activer l'environnement virtuel.**
-Utilisez l'invite de commandes (`cmd`) et `.venv\Scripts\activate.bat` à la place.
-
-**`ModuleNotFoundError: No module named 'app'`**
-Vous n'êtes pas à la racine du dépôt. Revenez dans le dossier qui contient ce README.
-
-**`Address already in use` ou le port 8000 est occupé.**
-Une autre application l'utilise. Lancez sur un autre port : `uvicorn app.main:app --reload --port 8001`.
-
-**L'API répond `503` sur `/health`.**
-Elle n'arrive pas à joindre la base de données. Vérifiez `DATABASE_URL`, et que la base est bien démarrée.
-
-**Je suis bloqué depuis plus de 15 minutes.**
-Relisez le message d'erreur en entier, cherchez-le, demandez à une IA… puis demandez en cours.
-
-## 9. Petit glossaire
-
-| Mot | En deux lignes |
-|---|---|
-| **API** | Une application qu'on interroge par des requêtes HTTP, plutôt qu'avec une interface graphique. |
-| **Route** | Une adresse de l'API, comme `/predict`, qui fait une action précise. |
-| **Environnement virtuel** | Une installation de Python isolée, pour que les bibliothèques d'un projet ne gênent pas les autres. |
-| **Variable d'environnement** | Un réglage donné à l'application au démarrage, sans modifier son code. |
-| **Conteneur** | L'application et tout ce dont elle a besoin, empaquetés pour tourner partout de la même façon. |
-| **Pipeline** | Une suite d'étapes automatiques (tests, construction, publication) lancée à chaque modification. |
-| **Métrique** | Un nombre qui évolue dans le temps : requêtes par seconde, temps de réponse… |
-
----
-
-*Les modèles ont été entraînés sur le jeu de données [Allociné](https://huggingface.co/datasets/tblard/allocine) (avis de films en français). Le script d'entraînement est dans `training/`.*
