@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tp-cloud-alloy
+  namespace: tp-cloud-sentiment
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tp-cloud-alloy-discovery
+  namespace: tp-cloud-sentiment
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tp-cloud-alloy-discovery
+  namespace: tp-cloud-sentiment
+subjects:
+  - kind: ServiceAccount
+    name: tp-cloud-alloy
+    namespace: tp-cloud-sentiment
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tp-cloud-alloy-discovery
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tp-cloud-alloy-kubelet-metrics
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tp-cloud-alloy-kubelet-metrics
+subjects:
+  - kind: ServiceAccount
+    name: tp-cloud-alloy
+    namespace: tp-cloud-sentiment
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tp-cloud-alloy-kubelet-metrics

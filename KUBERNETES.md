@@ -2,7 +2,13 @@
 
 ## 1. Préparer Docker Desktop
 
-Dans Docker Desktop, démarrez Kubernetes avec **kubeadm**. Depuis la racine du dépôt, vérifiez que le nœud est `Ready` et qu'une classe de stockage est marquée `(default)`. Construisez ensuite l'image locale et créez le namespace du projet.
+Dans [Docker Desktop](https://docs.docker.com/desktop/use-desktop/kubernetes#enable-kubernetes) :
+
+1. Ouvrez **Kubernetes** dans la barre latérale.
+2. Cliquez sur **Create cluster**, choisissez **kubeadm**, puis cliquez sur **Create**.
+3. Attendez la fin du démarrage. Sur les anciennes versions de Docker Desktop, passez par **Settings → Kubernetes → Enable Kubernetes → Apply & restart**.
+
+Depuis la racine du dépôt, lancez les deux premières commandes et vérifiez que le nœud est `Ready` et qu'une classe de stockage est marquée `(default)`. Construisez ensuite l'image locale et créez le namespace du projet.
 
 ```powershell
 kubectl --context docker-desktop get nodes

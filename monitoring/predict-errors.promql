@@ -1,0 +1,2 @@
+100 * (sum(rate(http_requests_total{cluster="tp-cloud-local",job="sentiment-api",method="POST",route="/predict",status=~"5.."}[2m])) or vector(0))
+/ sum(rate(http_requests_total{cluster="tp-cloud-local",job="sentiment-api",method="POST",route="/predict"}[2m]))

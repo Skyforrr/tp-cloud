@@ -1,0 +1,124 @@
+discovery.kubernetes "api" {
+  role = "pod"
+
+  namespaces {
+    names = ["tp-cloud-sentiment"]
+  }
+
+  selectors {
+    role  = "pod"
+    label = "app=sentiment-api"
+    field = "status.phase=Running"
+  }
+}
+
+discovery.relabel "api" {
+  targets = discovery.kubernetes.api.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_port_name"]
+    regex         = "http"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+}
+
+prometheus.scrape "api" {
+  targets         = discovery.relabel.api.output
+  job_name        = "sentiment-api"
+  metrics_path    = "/metrics"
+  scrape_interval = "15s"
+  forward_to      = [prometheus.relabel.api.receiver]
+}
+
+prometheus.relabel "api" {
+  forward_to = [prometheus.remote_write.cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "up|http_requests_total|http_request_duration_seconds_bucket|predictions_total|prediction_confidence_(sum|count)"
+    action        = "keep"
+  }
+}
+
+// La sonde passe par le Service Kubernetes et vérifie aussi PostgreSQL.
+prometheus.exporter.blackbox "api" {
+  config = "{ modules: { http_2xx: { prober: http, timeout: 4s } } }"
+
+  target {
+    name    = "sentiment-health"
+    address = "http://sentiment-api.tp-cloud-sentiment.svc:8080/health"
+    module  = "http_2xx"
+  }
+}
+
+prometheus.scrape "availability" {
+  targets         = prometheus.exporter.blackbox.api.targets
+  job_name        = "sentiment-health"
+  scrape_interval = "15s"
+  scrape_timeout  = "5s"
+  forward_to      = [prometheus.relabel.availability.receiver]
+}
+
+prometheus.relabel "availability" {
+  forward_to = [prometheus.remote_write.cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "probe_success"
+    action        = "keep"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "sentiment-health"
+  }
+}
+
+discovery.kubernetes "nodes" {
+  role = "node"
+}
+
+prometheus.scrape "pod_resources" {
+  targets           = discovery.kubernetes.nodes.targets
+  job_name          = "sentiment-pods"
+  scheme            = "https"
+  metrics_path      = "/metrics/resource"
+  scrape_interval   = "30s"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+  // Le certificat du kubelet de Docker Desktop peut être autosigné.
+  tls_config {
+    insecure_skip_verify = true
+  }
+
+  forward_to = [prometheus.relabel.pod_resources.receiver]
+}
+
+prometheus.relabel "pod_resources" {
+  forward_to = [prometheus.remote_write.cloud.receiver]
+
+  rule {
+    source_labels = ["namespace", "__name__"]
+    regex         = "tp-cloud-sentiment;pod_(cpu_usage_seconds_total|memory_working_set_bytes)"
+    action        = "keep"
+  }
+}
+
+prometheus.remote_write "cloud" {
+  external_labels = { cluster = "tp-cloud-local" }
+
+  endpoint {
+    url = sys.env("GRAFANA_PROMETHEUS_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_PROMETHEUS_USER")
+      password = sys.env("GRAFANA_PROMETHEUS_TOKEN")
+    }
+  }
+}
